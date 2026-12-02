@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Catur</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+.wrap{display:flex;flex-direction:column;align-items:center;justify-content:space-around;height:calc(100% - 52px);padding:6px}
+.lab{font-weight:700;font-size:17px;padding:8px 18px;border-radius:12px;background:var(--card);min-width:240px;text-align:center}
+#board{--s:min(11.5vw,7.2vh);display:grid;grid-template-columns:repeat(8,var(--s));grid-template-rows:repeat(8,var(--s));border:4px solid #3a4262;border-radius:6px}
+.sq{width:var(--s);height:var(--s);display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)*.8);position:relative;line-height:1}
+.sq.l{background:#eed9b6}.sq.d{background:#b58863}
+.sq.sel{background:#f6e05e!important}
+.sq.last{box-shadow:inset 0 0 0 3px rgba(80,200,120,.7)}
+.sq .w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000}
+.sq .b{color:#151515}
+.sq.mv::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(40,120,60,.55)}
+.sq.cp::after{content:"";position:absolute;inset:4%;border-radius:50%;border:4px solid rgba(220,50,50,.7)}
+</style>
+</head>
+<body>
+<div class="top"><a href="../index.html">←</a><h1>Catur</h1><button class="btn" id="rs">Ulang</button></div>
+<div class="wrap">
+  <div class="lab p2 flip" id="l2"></div>
+  <div id="board"></div>
+  <div class="lab p1" id="l1"></div>
+</div>
+<script src="../common.js"></script>
+<script>
+const SYM = {K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞', P:'♟︎'};
+let B, turn, sel, moves, over, msg, last;
+
+function pseudo(b, r, c) {
+  const p = b[r][c]; if (!p) return [];
+  const col = p[0], t = p[1], m = [];
+  const inb = (a, d) => a >= 0 && a < 8 && d >= 0 && d < 8;
+  const add = (rr, cc) => {
+    if (!inb(rr, cc)) return false;
+    const q = b[rr][cc];
+    if (!q) { m.push([rr, cc]); return true; }
+    if (q[0] !== col) m.push([rr, cc]);
+    return false;
+  };
+  if (t === 'P') {
+    const d = col === 'w' ? -1 : 1, st = col === 'w' ? 6 : 1;
+    if (inb(r + d, c) && !b[r + d][c]) {
+      m.push([r + d, c]);
+      if (r === st && !b[r + 2 * d][c]) m.push([r + 2 * d, c]);
+    }
+    for (const dc of [-1, 1]) {
+      const rr = r + d, cc = c + dc;
+      if (inb(rr, cc) && b[rr][cc] && b[rr][cc][0] !== col) m.push([rr, cc]);
+    }
+  } else if (t === 'N') {
+    for (const [a, e] of [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]) add(r + a, c + e);
+  } else if (t === 'K') {
+    for (let a = -1; a <= 1; a++) for (let e = -1; e <= 1; e++) if (a || e) add(r + a, c + e);
+  } else {
+    const dirs = t === 'R' ? [[1,0],[-1,0],[0,1],[0,-1]]
+      : t === 'B' ? [[1,1],[1,-1],[-1,1],[-1,-1]]
+      : [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+    for (const [a, e] of dirs) { let rr = r + a, cc = c + e; while (add(rr, cc)) { rr += a; cc += e; } }
+  }
+  return m;
+}
+function inCheck(b, col) {
+  let kr = -1, kc = -1;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (b[r][c] === col + 'K') { kr = r; kc = c; }
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = b[r][c];
+    if (p && p[0] !== col && pseudo(b, r, c).some(([x, y]) => x === kr && y === kc)) return true;
+  }
+  return false;
+}
+function legal(b, r, c) {
+  const col = b[r][c][0];
+  return pseudo(b, r, c).filter(([x, y]) => {
+    const nb = b.map(a => a.slice());
+    nb[x][y] = nb[r][c]; nb[r][c] = null;
+    return !inCheck(nb, col);
+  });
+}
+function hasMoves(col) {
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
+    if (B[r][c] && B[r][c][0] === col && legal(B, r, c).length) return true;
+  return false;
+}
+function init() {
+  B = [...Array(8)].map(() => Array(8).fill(null));
+  const back = 'RNBQKBNR';
+  for (let c = 0; c < 8; c++) { B[0][c] = 'b' + back[c]; B[1][c] = 'bP'; B[6][c] = 'wP'; B[7][c] = 'w' + back[c]; }
+  turn = 'w'; sel = null; moves = []; over = false; msg = ''; last = null;
+  render();
+}
+function tap(r, c) {
+  if (over) return;
+  const p = B[r][c];
+  if (sel && moves.some(m => m[0] === r && m[1] === c)) { move(sel, [r, c]); return; }
+  if (p && p[0] === turn) { sel = [r, c]; moves = legal(B, r, c); snd(500, .05, 'triangle'); }
+  else { sel = null; moves = []; }
+  render();
+}
+function move(from, to) {
+  const [r, c] = from, [x, y] = to;
+  const p = B[r][c], cap = B[x][y];
+  B[x][y] = p; B[r][c] = null;
+  if (p[1] === 'P' && (x === 0 || x === 7)) B[x][y] = p[0] + 'Q';
+  last = [from, to];
+  turn = turn === 'w' ? 'b' : 'w';
+  sel = null; moves = [];
+  const ck = inCheck(B, turn);
+  if (!hasMoves(turn)) {
+    over = true;
+    msg = ck ? 'SKAKMAT! ' + (turn === 'w' ? 'Hitam' : 'Putih') + ' menang 🎉' : 'Remis (stalemate)';
+    snd(660, .5, 'sine', .2, 300); vib(200);
+  } else {
+    msg = ck ? ' – SKAK!' : '';
+    snd(cap ? 220 : 380, .08, 'square', .1); vib(10);
+  }
+  render();
+}
+function label(col) {
+  if (over) return msg;
+  return turn === col ? 'Giliranmu' + msg : 'Menunggu…';
+}
+function render() {
+  const bd = document.getElementById('board');
+  bd.innerHTML = '';
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const d = document.createElement('div');
+    d.className = 'sq ' + ((r + c) % 2 ? 'd' : 'l');
+    if (sel && sel[0] === r && sel[1] === c) d.classList.add('sel');
+    if (last && ((last[0][0] === r && last[0][1] === c) || (last[1][0] === r && last[1][1] === c))) d.classList.add('last');
+    const p = B[r][c];
+    if (moves.some(m => m[0] === r && m[1] === c)) d.classList.add(p ? 'cp' : 'mv');
+    if (p) d.innerHTML = '<span class="' + p[0] + '">' + SYM[p[1]] + '</span>';
+    d.onclick = () => tap(r, c);
+    bd.appendChild(d);
+  }
+  document.getElementById('l1').textContent = '⚪ Pemain 1 (Putih): ' + label('w');
+  document.getElementById('l2').textContent = '⚫ Pemain 2 (Hitam): ' + label('b');
+}
+document.getElementById('rs').onclick = init;
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Duel Reaksi</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+.col{display:flex;flex-direction:column;height:calc(100% - 52px)}
+.half{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:30px;font-weight:800;transition:background .1s;text-align:center;padding:10px}
+.half small{font-size:16px;font-weight:500;opacity:.85;margin-top:6px}
+.half.t{transform:rotate(180deg)}
+.wait{background:#a8323e}.go{background:#2e9e55}.idle{background:#2d3550}
+#mid{height:64px;display:flex;align-items:center;justify-content:center;gap:16px;background:var(--card);font-weight:700}
+</style>
+</head>
+<body>
+<div class="top"><a href="../index.html">←</a><h1>Duel Reaksi</h1><button class="btn alt" id="rs">Reset</button></div>
+<div class="col">
+  <div class="half t idle" id="h2"></div>
+  <div id="mid"><span class="p2" id="s2">0</span><button class="btn" id="nx">Mulai ronde</button><span class="p1" id="s1">0</span></div>
+  <div class="half idle" id="h1"></div>
+</div>
+<script src="../common.js"></script>
+<script>
+const WIN = 5;
+let state = 'idle', sc = {1: 0, 2: 0}, timer, goTime = 0;
+const h = {1: document.getElementById('h1'), 2: document.getElementById('h2')};
+function setAll(cls, txt, sub) {
+  for (const k of [1, 2]) { h[k].className = 'half ' + cls + (k === 2 ? ' t' : ''); h[k].innerHTML = txt + (sub ? '<small>' + sub + '</small>' : ''); }
+}
+function scores() { document.getElementById('s1').textContent = sc[1]; document.getElementById('s2').textContent = sc[2]; }
+function startRound() {
+  clearTimeout(timer); state = 'wait';
+  setAll('wait', 'TUNGGU…', 'Jangan tap dulu!');
+  document.getElementById('nx').style.visibility = 'hidden';
+  timer = setTimeout(() => { state = 'go'; goTime = performance.now(); setAll('go', 'TAP!!', ''); snd(880, .15, 'square', .2); vib(40); }, 2000 + Math.random() * 3000);
+}
+function end(winner, text) {
+  state = 'done'; sc[winner]++; scores(); clearTimeout(timer);
+  for (const k of [1, 2]) {
+    h[k].className = 'half ' + (k === winner ? 'go' : 'wait') + (k === 2 ? ' t' : '');
+    h[k].innerHTML = k === winner ? '🏆 Menang!<small>' + text + '</small>' : 'Kalah<small></small>';
+  }
+  const nx = document.getElementById('nx'); nx.style.visibility = 'visible';
+  if (sc[winner] >= WIN) { h[winner].innerHTML = '🎉 PEMAIN ' + winner + ' JUARA!<small>Tekan Reset untuk main lagi</small>'; nx.style.visibility = 'hidden'; snd(700, .5, 'sine', .2, 400); }
+  else { nx.textContent = 'Ronde berikutnya'; snd(600, .2, 'triangle', .15); }
+}
+function press(p) {
+  if (state === 'wait') end(p === 1 ? 2 : 1, 'Lawan tap terlalu dini');
+  else if (state === 'go') end(p, Math.round(performance.now() - goTime) + ' ms');
+}
+h[1].addEventListener('pointerdown', () => press(1));
+h[2].addEventListener('pointerdown', () => press(2));
+document.getElementById('nx').onclick = startRound;
+document.getElementById('rs').onclick = () => { clearTimeout(timer); sc = {1: 0, 2: 0}; scores(); state = 'idle'; setAll('idle', 'Siap?', 'Tap tombol Mulai ronde'); const nx = document.getElementById('nx'); nx.style.visibility = 'visible'; nx.textContent = 'Mulai ronde'; };
+document.getElementById('rs').click();
+</script>
+</body>
+</html>

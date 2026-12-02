@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Satisfying</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+.tabs{display:flex;gap:6px;padding:8px;background:var(--card)}
+.tabs button{flex:1;border:0;border-radius:10px;padding:10px 4px;background:#2d3550;color:var(--tx);font-weight:700;font-size:14px}
+.tabs button.on{background:var(--acc);color:#222}
+.pane{display:none;height:calc(100% - 52px - 52px)}
+.pane.on{display:block}
+#bw{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:1fr;gap:10px;padding:14px;height:100%;touch-action:none}
+.bub{border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff9 0,#7fd6ff 35%,#3a8fd6 100%);box-shadow:inset -4px -6px 10px #0004,0 3px 6px #0006;transition:transform .12s,opacity .2s}
+.bub.pop{transform:scale(.55);opacity:.25;box-shadow:none;background:#3a8fd6}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+</style>
+</head>
+<body>
+<div class="top"><a href="../index.html">←</a><h1>Satisfying 🫧</h1></div>
+<div class="tabs"><button class="on" data-t="p1">🫧 Bubble</button><button data-t="p2">🌈 Riak</button><button data-t="p3">🌀 Spinner</button></div>
+<div class="pane on" id="p1"><div id="bw"></div></div>
+<div class="pane" id="p2"><canvas id="rc"></canvas></div>
+<div class="pane" id="p3"><canvas id="sc"></canvas></div>
+<script src="../common.js"></script>
+<script>
+// ---- tab
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.t));
+  fit();
+});
+
+// ---- bubble wrap
+const bw = document.getElementById('bw');
+let left = 0;
+function fill() {
+  bw.innerHTML = ''; left = 54;
+  for (let i = 0; i < 54; i++) { const d = document.createElement('div'); d.className = 'bub'; bw.appendChild(d); }
+}
+function pop(el) {
+  if (!el || !el.classList || !el.classList.contains('bub') || el.classList.contains('pop')) return;
+  el.classList.add('pop'); snd(500 + Math.random() * 500, .07, 'sine', .2, -250); vib(12);
+  if (--left === 0) setTimeout(fill, 600);
+}
+bw.addEventListener('pointerdown', e => pop(document.elementFromPoint(e.clientX, e.clientY)));
+bw.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') pop(document.elementFromPoint(e.clientX, e.clientY)); });
+fill();
+
+// ---- ripples
+const rc = document.getElementById('rc'), rx = rc.getContext('2d');
+let rip = [], hue = 0;
+const scale = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
+function addRip(e) {
+  const r = rc.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  hue = (hue + 23) % 360;
+  rip.push({x: px, y: py, r: 4, h: hue, a: 1});
+  snd(scale[Math.floor(px / r.width * scale.length)] || 440, .35, 'sine', .15);
+}
+rc.addEventListener('pointerdown', addRip);
+rc.addEventListener('pointermove', e => { if (e.buttons && Math.random() < .25) addRip(e); });
+
+// ---- spinner
+const sc = document.getElementById('sc'), sx = sc.getContext('2d');
+let ang = 0, om = 0, drag = null, tickAcc = 0;
+sc.addEventListener('pointerdown', e => { const r = sc.getBoundingClientRect(); drag = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); });
+sc.addEventListener('pointermove', e => {
+  if (drag === null) return;
+  const r = sc.getBoundingClientRect();
+  const a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2);
+  let d = a - drag; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+  ang += d; om = om * .6 + d * 40 * .4; drag = a;
+});
+addEventListener('pointerup', () => drag = null);
+addEventListener('pointercancel', () => drag = null);
+
+function fit() {
+  for (const c of [rc, sc]) { const r = c.parentElement.getBoundingClientRect(); if (r.width) { c.width = r.width; c.height = r.height; } }
+}
+addEventListener('resize', fit); fit();
+
+let lt = performance.now();
+function loop(now) {
+  const dt = Math.min(.04, (now - lt) / 1000); lt = now;
+  // ripple draw
+  if (rc.offsetParent) {
+    rx.fillStyle = 'rgba(16,19,28,.25)'; rx.fillRect(0, 0, rc.width, rc.height);
+    rip = rip.filter(o => o.a > .02);
+    for (const o of rip) { o.r += 220 * dt; o.a *= .965; rx.strokeStyle = 'hsla(' + o.h + ',90%,60%,' + o.a + ')'; rx.lineWidth = 6; rx.beginPath(); rx.arc(o.x, o.y, o.r, 0, 7); rx.stroke(); }
+  }
+  // spinner draw
+  if (sc.offsetParent) {
+    if (drag === null) { ang += om * dt; om *= Math.pow(.45, dt); if (Math.abs(om) < .02) om = 0; }
+    tickAcc += Math.abs(om) * dt;
+    if (tickAcc > 2.094) { tickAcc = 0; snd(900, .03, 'square', .06); vib(5); }
+    const w = sc.width, h = sc.height, cx = w / 2, cy = h / 2, R = Math.min(w, h) * .32;
+    sx.clearRect(0, 0, w, h); sx.save(); sx.translate(cx, cy); sx.rotate(ang);
+    const cols = ['#ff5d7a', '#4da3ff', '#ffcc33'];
+    for (let i = 0; i < 3; i++) {
+      sx.save(); sx.rotate(i * 2.094); sx.fillStyle = cols[i];
+      sx.beginPath(); sx.arc(0, -R, R * .42, 0, 7); sx.fill();
+      sx.fillRect(-R * .16, -R, R * .32, R); sx.restore();
+    }
+    sx.fillStyle = '#222'; sx.beginPath(); sx.arc(0, 0, R * .3, 0, 7); sx.fill();
+    sx.fillStyle = '#ddd'; sx.beginPath(); sx.arc(0, 0, R * .14, 0, 7); sx.fill();
+    sx.restore();
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

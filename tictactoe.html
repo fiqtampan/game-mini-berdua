@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tic Tac Toe</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+#g{display:grid;grid-template-columns:repeat(3,min(26vw,16vh));gap:8px}
+#g button{height:min(26vw,16vh);font-size:min(14vw,9vh);font-weight:800;border:0;border-radius:16px;background:var(--card)}
+#g button.win{background:#2f5d3a}
+.sc{display:flex;gap:30px;font-size:22px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="top"><a href="../index.html">←</a><h1>Tic Tac Toe</h1><button class="btn" id="rs">Ronde baru</button></div>
+<div class="center">
+  <div class="sc"><span class="p1">X: <b id="s1">0</b></span><span class="p2">O: <b id="s2">0</b></span></div>
+  <div class="msg" id="st"></div>
+  <div id="g"></div>
+</div>
+<script src="../common.js"></script>
+<script>
+const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let b, t, over, sc = {X: 0, O: 0}, starter = 'X';
+function init() {
+  b = Array(9).fill(''); t = starter; over = false; render();
+  document.getElementById('st').textContent = 'Giliran ' + (t === 'X' ? 'Pemain 1 (X)' : 'Pemain 2 (O)');
+}
+function render(win) {
+  const g = document.getElementById('g'); g.innerHTML = '';
+  b.forEach((v, i) => {
+    const e = document.createElement('button');
+    e.textContent = v; e.className = (v === 'X' ? 'p1' : 'p2') + (win && win.includes(i) ? ' win' : '');
+    e.onclick = () => play(i); g.appendChild(e);
+  });
+}
+function play(i) {
+  if (over || b[i]) return;
+  b[i] = t; snd(t === 'X' ? 520 : 400, .08, 'triangle'); vib(10);
+  const w = L.find(l => l.every(k => b[k] === t));
+  const st = document.getElementById('st');
+  if (w) {
+    over = true; sc[t]++; render(w);
+    st.textContent = (t === 'X' ? 'Pemain 1' : 'Pemain 2') + ' menang! 🎉';
+    document.getElementById('s1').textContent = sc.X; document.getElementById('s2').textContent = sc.O;
+    snd(700, .4, 'sine', .2, 400); starter = starter === 'X' ? 'O' : 'X'; return;
+  }
+  if (b.every(v => v)) { over = true; render(); st.textContent = 'Seri!'; starter = starter === 'X' ? 'O' : 'X'; return; }
+  t = t === 'X' ? 'O' : 'X'; render();
+  st.textContent = 'Giliran ' + (t === 'X' ? 'Pemain 1 (X)' : 'Pemain 2 (O)');
+}
+document.getElementById('rs').onclick = init;
+init();
+</script>
+</body>
+</html>

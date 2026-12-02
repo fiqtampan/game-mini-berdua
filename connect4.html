@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Connect 4</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+#bd{--s:min(12.4vw,9vh);display:grid;grid-template-columns:repeat(7,var(--s));background:#1f4fb5;padding:6px;border-radius:14px;gap:4px}
+.col{display:flex;flex-direction:column;gap:4px}
+.cell{width:var(--s);height:var(--s);border-radius:50%;background:var(--bg)}
+.cell.r{background:#ff4d4d}.cell.y{background:#ffd23f}
+.cell.win{box-shadow:0 0 0 4px #fff}
+</style>
+</head>
+<body>
+<div class="top"><a href="../index.html">←</a><h1>Connect 4</h1><button class="btn" id="rs">Ulang</button></div>
+<div class="center">
+  <div class="msg" id="st"></div>
+  <div id="bd"></div>
+</div>
+<script src="../common.js"></script>
+<script>
+const R = 6, C = 7;
+let g, t, over, win = [];
+function init() { g = Array.from({length: R}, () => Array(C).fill('')); t = 'r'; over = false; win = []; render(); status(); }
+function status() {
+  const s = document.getElementById('st');
+  if (!over) s.innerHTML = t === 'r' ? '<span style="color:#ff4d4d">🔴 Giliran Pemain 1</span>' : '<span style="color:#ffd23f">🟡 Giliran Pemain 2</span>';
+}
+function render() {
+  const bd = document.getElementById('bd'); bd.innerHTML = '';
+  for (let c = 0; c < C; c++) {
+    const col = document.createElement('div'); col.className = 'col';
+    for (let r = 0; r < R; r++) {
+      const d = document.createElement('div');
+      d.className = 'cell ' + g[r][c] + (win.some(w => w[0] === r && w[1] === c) ? ' win' : '');
+      col.appendChild(d);
+    }
+    col.onclick = () => drop(c); bd.appendChild(col);
+  }
+}
+function check(r, c) {
+  for (const [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]) {
+    const line = [[r, c]];
+    for (const s of [1, -1]) {
+      let a = r + dr * s, b = c + dc * s;
+      while (a >= 0 && a < R && b >= 0 && b < C && g[a][b] === g[r][c]) { line.push([a, b]); a += dr * s; b += dc * s; }
+    }
+    if (line.length >= 4) return line;
+  }
+  return null;
+}
+function drop(c) {
+  if (over) return;
+  let r = R - 1; while (r >= 0 && g[r][c]) r--;
+  if (r < 0) return;
+  g[r][c] = t; snd(300 + r * 40, .12, 'triangle'); vib(10);
+  const w = check(r, c);
+  if (w) {
+    over = true; win = w; render();
+    document.getElementById('st').textContent = (t === 'r' ? 'Pemain 1 🔴' : 'Pemain 2 🟡') + ' menang! 🎉';
+    snd(700, .4, 'sine', .2, 400); vib(150); return;
+  }
+  if (g[0].every(v => v)) { over = true; render(); document.getElementById('st').textContent = 'Seri!'; return; }
+  t = t === 'r' ? 'y' : 'r'; render(); status();
+}
+document.getElementById('rs').onclick = init;
+init();
+</script>
+</body>
+</html>

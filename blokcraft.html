@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BlokCraft</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+.app{display:flex;flex-direction:column;height:calc(100% - 52px)}
+.bar{display:flex;gap:6px;align-items:center;padding:6px;background:var(--card);overflow-x:auto;flex:0 0 auto;min-height:54px}
+.bar.flip{transform:rotate(180deg)}
+.bar .tb{border:2px solid transparent;border-radius:10px;background:#2d3550;color:var(--tx);font-size:20px;padding:4px 10px;height:40px}
+.bar .tb.on{border-color:var(--acc)}
+.sw{width:38px;height:38px;border-radius:8px;border:3px solid transparent;flex:0 0 auto;box-shadow:inset 0 0 0 2px #0003}
+.sw.on{border-color:#fff}
+.tag{font-weight:800;font-size:13px;flex:0 0 auto;padding:0 4px}
+#wrap{flex:1;display:flex;align-items:center;justify-content:center;background:linear-gradient(#6ec6ff,#d6f1ff);min-height:0}
+canvas{touch-action:none;display:block}
+</style>
+</head>
+<body>
+<div class="top"><a href="../index.html">←</a><h1>BlokCraft 🧱</h1><button class="btn alt" id="nw">Dunia baru</button></div>
+<div class="app">
+  <div class="bar flip" id="b2"></div>
+  <div id="wrap"><canvas id="cv"></canvas></div>
+  <div class="bar" id="b1"></div>
+</div>
+<script src="../common.js"></script>
+<script>
+const COLS = 16, ROWS = 20;
+const BK = [null, ['Rumput','#4caf50'], ['Tanah','#8d6e63'], ['Batu','#9e9e9e'], ['Kayu','#a1662f'], ['Daun','#2e7d32'], ['Pasir','#e6d58a'], ['Air','#3d8bfd'], ['Bata','#b5483a'], ['Kaca','#bfe9f5'], ['Emas','#ffd54f']];
+const cv = document.getElementById('cv'), x = cv.getContext('2d');
+let W, cell = 20;
+const P = {1: {tool: 'place', sel: 1}, 2: {tool: 'place', sel: 1}};
+
+function gen() {
+  W = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+  const tops = [];
+  for (let c = 0; c < COLS; c++) {
+    const h = Math.floor(ROWS * .5 + Math.sin(c * .55) * 2 + Math.sin(c * .21 + 1) * 2);
+    tops.push(h);
+    for (let r = h; r < ROWS; r++) W[r][c] = r === h ? 1 : (r < h + 3 ? 2 : 3);
+  }
+  for (let c = 2; c < COLS - 2; c += 5) {
+    const h = tops[c];
+    for (let k = 1; k <= 3; k++) W[h - k][c] = 4;
+    for (let dy = -5; dy <= -3; dy++) for (let dx = -1; dx <= 1; dx++) if (!W[h + dy][c + dx]) W[h + dy][c + dx] = 5;
+  }
+  save(); draw();
+}
+function save() { try { localStorage.setItem('blokcraft', JSON.stringify(W)); } catch (e) {} }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem('blokcraft')); if (s && s.length === ROWS && s[0].length === COLS) { W = s; return true; } } catch (e) {}
+  return false;
+}
+function size() {
+  const w = document.getElementById('wrap');
+  cell = Math.max(10, Math.floor(Math.min(w.clientWidth / COLS, w.clientHeight / ROWS)));
+  cv.width = cell * COLS; cv.height = cell * ROWS;
+  draw();
+}
+function draw() {
+  if (!W) return;
+  x.clearRect(0, 0, cv.width, cv.height);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const b = W[r][c]; if (!b) continue;
+    x.globalAlpha = b === 7 ? .75 : b === 9 ? .5 : 1;
+    x.fillStyle = BK[b][1]; x.fillRect(c * cell, r * cell, cell, cell);
+    x.globalAlpha = 1; x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 1;
+    x.strokeRect(c * cell + .5, r * cell + .5, cell - 1, cell - 1);
+  }
+  x.setLineDash([6, 6]); x.strokeStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.moveTo(0, cv.height / 2); x.lineTo(cv.width, cv.height / 2); x.stroke(); x.setLineDash([]);
+}
+let timer;
+function act(e) {
+  const r = cv.getBoundingClientRect();
+  const gx = Math.floor((e.clientX - r.left) / (r.width / COLS)), gy = Math.floor((e.clientY - r.top) / (r.height / ROWS));
+  if (gx < 0 || gy < 0 || gx >= COLS || gy >= ROWS) return;
+  const p = P[e.clientY < r.top + r.height / 2 ? 2 : 1];
+  if (p.tool === 'break') { if (W[gy][gx]) { W[gy][gx] = 0; snd(160, .08, 'square', .12); vib(8); } else return; }
+  else { if (W[gy][gx] !== p.sel) { W[gy][gx] = p.sel; snd(320, .06, 'triangle', .12); vib(8); } else return; }
+  draw(); clearTimeout(timer); timer = setTimeout(save, 400);
+}
+const down = new Set();
+cv.addEventListener('pointerdown', e => { down.add(e.pointerId); act(e); });
+cv.addEventListener('pointermove', e => { if (down.has(e.pointerId)) act(e); });
+addEventListener('pointerup', e => down.delete(e.pointerId));
+addEventListener('pointercancel', e => down.delete(e.pointerId));
+
+function bar(id, n) {
+  const el = document.getElementById(id); el.innerHTML = '';
+  const tag = document.createElement('span'); tag.className = 'tag ' + (n === 1 ? 'p1' : 'p2'); tag.textContent = 'P' + n; el.appendChild(tag);
+  for (const [t, ic] of [['place', '🧱'], ['break', '⛏️']]) {
+    const b = document.createElement('button'); b.className = 'tb' + (P[n].tool === t ? ' on' : ''); b.textContent = ic;
+    b.onclick = () => { P[n].tool = t; bar(id, n); }; el.appendChild(b);
+  }
+  for (let i = 1; i < BK.length; i++) {
+    const s = document.createElement('div'); s.className = 'sw' + (P[n].sel === i && P[n].tool === 'place' ? ' on' : ''); s.style.background = BK[i][1]; s.title = BK[i][0];
+    s.onclick = () => { P[n].sel = i; P[n].tool = 'place'; bar(id, n); }; el.appendChild(s);
+  }
+}
+bar('b1', 1); bar('b2', 2);
+document.getElementById('nw').onclick = () => { if (confirm('Buat dunia baru? Dunia lama akan hilang.')) gen(); };
+addEventListener('resize', size);
+if (!load()) gen();
+size();
+</script>
+</body>
+</html>

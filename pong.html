@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pong Berdua</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;background:#0b0e16}
+#back{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;color:#ffffff55;font-size:14px;text-decoration:none;display:none}
+#over{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:3;text-align:center;font-size:22px;font-weight:700;background:#000a}
+#over a{color:var(--acc);font-size:16px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="over"><div id="ot">Pong Berdua</div><div style="font-size:15px;font-weight:400;padding:0 30px">Geser jari di setengah layar bawah (Pemain 1) dan atas (Pemain 2). Sampai 7 poin menang.</div><button class="btn" id="go">Mulai</button><a href="../index.html">← Menu</a></div>
+<script src="../common.js"></script>
+<script>
+const cv = document.getElementById('c'), x = cv.getContext('2d');
+let W, H;
+function rs() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+rs(); addEventListener('resize', rs);
+const PH = 14, WIN = 7;
+let sa = 0, sb = 0, pa = innerWidth / 2, pb = innerWidth / 2;
+let bx, by, vx, vy, running = false, last = 0;
+function pw() { return W * 0.26; }
+function serve(dir) {
+  bx = W / 2; by = H / 2;
+  const sp = H * 0.45;
+  const ang = (Math.random() * 0.8 - 0.4);
+  vx = Math.sin(ang) * sp; vy = Math.cos(ang) * sp * dir;
+}
+function start() { sa = sb = 0; document.getElementById('over').style.display = 'none'; serve(Math.random() < .5 ? 1 : -1); running = true; last = performance.now(); }
+document.getElementById('go').onclick = start;
+function move(e) {
+  const px = Math.max(pw() / 2, Math.min(W - pw() / 2, e.clientX));
+  if (e.clientY < H / 2) pb = px; else pa = px;
+}
+cv.addEventListener('pointerdown', move);
+cv.addEventListener('pointermove', move);
+function point(top) {
+  if (top) sa++; else sb++;
+  snd(200, .3, 'sawtooth', .15, -80); vib(60);
+  if (sa >= WIN || sb >= WIN) {
+    running = false;
+    document.getElementById('ot').textContent = (sa >= WIN ? 'Pemain 1 menang! 🎉' : 'Pemain 2 menang! 🎉');
+    document.getElementById('go').textContent = 'Main lagi';
+    document.getElementById('over').style.display = 'flex';
+    return;
+  }
+  serve(top ? -1 : 1);
+}
+function step(now) {
+  const dt = Math.min(0.03, (now - last) / 1000); last = now;
+  if (running) {
+    bx += vx * dt; by += vy * dt;
+    const r = 10;
+    if (bx < r) { bx = r; vx = Math.abs(vx); snd(300, .04, 'square', .08); }
+    if (bx > W - r) { bx = W - r; vx = -Math.abs(vx); snd(300, .04, 'square', .08); }
+    const ya = H - 60, yb = 60;
+    if (vy > 0 && by + r >= ya - PH / 2 && by - r <= ya + PH / 2 && Math.abs(bx - pa) < pw() / 2 + r) {
+      by = ya - PH / 2 - r; vy = -Math.abs(vy) * 1.05; vx += (bx - pa) * 6; snd(520, .06, 'triangle'); vib(8);
+    }
+    if (vy < 0 && by - r <= yb + PH / 2 && by + r >= yb - PH / 2 && Math.abs(bx - pb) < pw() / 2 + r) {
+      by = yb + PH / 2 + r; vy = Math.abs(vy) * 1.05; vx += (bx - pb) * 6; snd(620, .06, 'triangle'); vib(8);
+    }
+    if (by < -20) point(true);
+    else if (by > H + 20) point(false);
+  }
+  draw();
+  requestAnimationFrame(step);
+}
+function draw() {
+  x.clearRect(0, 0, W, H);
+  x.strokeStyle = '#ffffff22'; x.setLineDash([10, 10]); x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke(); x.setLineDash([]);
+  x.font = 'bold 64px system-ui'; x.textAlign = 'center'; x.fillStyle = '#ffffff22';
+  x.save(); x.translate(W / 2, H / 2 - 50); x.rotate(Math.PI); x.fillText(sb, 0, 0); x.restore();
+  x.fillText(sa, W / 2, H / 2 + 100);
+  x.fillStyle = '#ff5d7a'; x.fillRect(pb - pw() / 2, 60 - PH / 2, pw(), PH);
+  x.fillStyle = '#4da3ff'; x.fillRect(pa - pw() / 2, H - 60 - PH / 2, pw(), PH);
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(bx || W / 2, by || H / 2, 10, 0, 7); x.fill();
+}
+requestAnimationFrame(t => { last = t; step(t); });
+</script>
+</body>
+</html>

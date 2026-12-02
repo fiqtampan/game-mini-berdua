@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mimo si Kucing</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+body{background:linear-gradient(#ffd9a8,#ffb27a)}
+.top{background:#00000030}
+.bars{display:flex;gap:8px;padding:8px 12px}
+.bar{flex:1;background:#00000033;border-radius:10px;padding:4px 8px;font-size:12px;font-weight:700;color:#fff}
+.bar i{display:block;height:8px;border-radius:4px;background:#fff;margin-top:3px;transition:width .4s}
+#stage{position:relative;height:calc(100% - 52px - 60px - 80px);display:flex;align-items:center;justify-content:center;flex-direction:column}
+#pet{font-size:min(55vw,32vh);line-height:1;transition:transform .15s;cursor:pointer}
+#pet.bounce{transform:scale(1.15) rotate(-5deg)}
+#bub{min-height:44px;max-width:80%;background:#fff;color:#222;border-radius:16px;padding:10px 14px;font-weight:600;text-align:center;margin-bottom:8px;opacity:0;transition:opacity .2s}
+#bub.show{opacity:1}
+.acts{display:flex;gap:8px;padding:0 10px;justify-content:center;flex-wrap:wrap}
+.acts button{flex:1;min-width:70px;border:0;border-radius:14px;padding:12px 4px;font-weight:700;font-size:14px;background:#fff;color:#442}
+#sleep{position:fixed;inset:0;background:#000b;color:#fff;display:none;align-items:center;justify-content:center;font-size:30px;z-index:5;flex-direction:column}
+.sc{position:fixed;left:0;right:0;text-align:center;font-weight:800;font-size:28px;color:#fff;z-index:4;pointer-events:none;text-shadow:0 2px 6px #0008}
+</style>
+</head>
+<body>
+<div class="top"><a href="../index.html">←</a><h1>Mimo si Kucing 🐱</h1><button class="btn" id="mic">🎤 Bicara</button></div>
+<div class="bars">
+  <div class="bar">🍖 Kenyang<i id="b1"></i></div>
+  <div class="bar">🎈 Senang<i id="b2"></i></div>
+  <div class="bar">⚡ Energi<i id="b3"></i></div>
+</div>
+<div id="stage"><div id="bub"></div><div id="pet">🐱</div></div>
+<div class="acts">
+  <button id="feed">🍖 Makan</button><button id="play">⚽ Main</button><button id="slp">😴 Tidur</button><button id="duel">⚔️ Adu Elus</button>
+</div>
+<div id="sleep"><div>😴 Zzz…</div></div>
+<div class="sc" id="sc2" style="top:62px;transform:rotate(180deg)"></div>
+<div class="sc" id="sc1" style="bottom:92px"></div>
+<script src="../common.js"></script>
+<script>
+let S = {food: 70, fun: 70, energy: 80, ts: Date.now()};
+try { const s = JSON.parse(localStorage.getItem('mimo')); if (s) { S = s; const m = Math.min(600, (Date.now() - S.ts) / 60000); S.food -= m * .5; S.fun -= m * .4; S.energy -= m * .1; } } catch (e) {}
+const cl = v => Math.max(0, Math.min(100, v));
+const pet = document.getElementById('pet'), bub = document.getElementById('bub');
+let sleeping = false, duelOn = false, duelT = 0, dA = 0, dB = 0, say_t;
+function save() { S.ts = Date.now(); try { localStorage.setItem('mimo', JSON.stringify(S)); } catch (e) {} }
+function say(t) { bub.textContent = t; bub.classList.add('show'); clearTimeout(say_t); say_t = setTimeout(() => bub.classList.remove('show'), 2600); }
+function refresh() {
+  S.food = cl(S.food); S.fun = cl(S.fun); S.energy = cl(S.energy);
+  document.getElementById('b1').style.width = S.food + '%';
+  document.getElementById('b2').style.width = S.fun + '%';
+  document.getElementById('b3').style.width = S.energy + '%';
+  if (!pet.classList.contains('bounce')) pet.textContent = (S.food < 25 || S.fun < 25) ? '😿' : (S.energy < 20 ? '😾' : (S.fun > 80 ? '😸' : '🐱'));
+  save();
+}
+function meow() { const f = 500 + Math.random() * 200; snd(f, .25, 'triangle', .2, 350); setTimeout(() => snd(f + 250, .2, 'triangle', .15, -250), 120); }
+function bounce(face) { pet.textContent = face; pet.classList.add('bounce'); setTimeout(() => { pet.classList.remove('bounce'); refresh(); }, 350); }
+
+pet.addEventListener('pointerdown', e => {
+  if (sleeping) return;
+  if (duelOn) { if (e.clientY < innerHeight / 2) dB++; else dA++; scoreDuel(); }
+  S.fun += 2; meow(); vib(12); bounce('😻');
+  if (!duelOn) say(['Meong~', 'Prrrr…', 'Lagi dong!', 'Nyaman banget 😻'][Math.floor(Math.random() * 4)]);
+});
+document.getElementById('feed').onclick = () => { if (sleeping) return; S.food += 25; S.energy += 3; snd(300, .1, 'square', .1); bounce('😋'); say('Nyam nyam enak!'); };
+document.getElementById('play').onclick = () => { if (sleeping) return; S.fun += 20; S.energy -= 8; snd(700, .15, 'triangle', .15, 300); bounce('😹'); say('Yeay main bola!'); };
+document.getElementById('slp').onclick = () => {
+  if (sleeping) return; sleeping = true;
+  document.getElementById('sleep').style.display = 'flex';
+  setTimeout(() => { sleeping = false; S.energy += 45; document.getElementById('sleep').style.display = 'none'; refresh(); say('Segar lagi! ☀️'); }, 5000);
+};
+function scoreDuel() { document.getElementById('sc1').textContent = 'P1: ' + dA; document.getElementById('sc2').textContent = 'P2: ' + dB; }
+document.getElementById('duel').onclick = () => {
+  if (duelOn || sleeping) return;
+  duelOn = true; dA = dB = 0; duelT = 15; scoreDuel(); say('Adu elus! Layar atas = P2, bawah = P1. 15 detik!');
+  const iv = setInterval(() => {
+    duelT--; document.getElementById('duel').textContent = '⏱ ' + duelT;
+    if (duelT <= 0) {
+      clearInterval(iv); duelOn = false; document.getElementById('duel').textContent = '⚔️ Adu Elus';
+      say(dA === dB ? 'Seri! ' + dA + ' – ' + dB : (dA > dB ? 'Pemain 1' : 'Pemain 2') + ' menang! ' + dA + ' – ' + dB + ' 🎉');
+      snd(700, .4, 'sine', .2, 300);
+      setTimeout(() => { document.getElementById('sc1').textContent = ''; document.getElementById('sc2').textContent = ''; }, 4000);
+    }
+  }, 1000);
+};
+// Mic echo: rekam suara, lalu diputar ulang dengan nada tinggi
+document.getElementById('mic').onclick = async () => {
+  if (sleeping) return;
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({audio: true});
+    const rec = new MediaRecorder(st), ch = [];
+    rec.ondataavailable = e => ch.push(e.data);
+    rec.onstop = async () => {
+      st.getTracks().forEach(t => t.stop());
+      try {
+        const buf = await new Blob(ch).arrayBuffer();
+        const c = actx(), ab = await c.decodeAudioData(buf), src = c.createBufferSource();
+        src.buffer = ab; src.playbackRate.value = 1.7; src.connect(c.destination); src.start();
+        bounce('😺'); say('Mimo menirukan kamu!');
+      } catch (e) { say('Mimo tidak bisa memutar suara 😿'); }
+    };
+    rec.start(); say('🎤 Mimo mendengarkan… ngomong sekarang!'); bounce('🙀');
+    setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 3000);
+  } catch (e) { say('Mikrofon tidak bisa dipakai. Izinkan akses mikrofon dulu ya 😿'); }
+};
+setInterval(() => { if (!sleeping) { S.food -= .3; S.fun -= .25; S.energy -= .05; refresh(); } }, 10000);
+refresh(); say('Halo! Aku Mimo 🐱');
+</script>
+</body>
+</html>
